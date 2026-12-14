@@ -16,8 +16,9 @@ The API Gateway is the public HTTP entry point for FixForward customer and notif
 | `/api/providers`, `/api/providers/**` | Provider Service |
 | `/api/v1/matching/**` | Matching Service |
 | `/api/v1/bookings`, `/api/v1/bookings/**`, `/api/v1/repair-jobs/**` | Booking and Job Service |
+| `/api/v1/conversations/**`, `/api/v1/product-passport/**`, `/api/v1/repair-progress/**`, `/api/v1/maintenance-recommendations/**` | AI Service (customer-authenticated assistant APIs only) |
 
-AI Service internal endpoints are not exposed as public Gateway routes.
+Other AI Service endpoints remain internal and are not exposed as public Gateway routes.
 
 ## Authentication and JWT validation
 
@@ -28,7 +29,7 @@ The Gateway is a stateless OAuth2 Resource Server. It validates JWT signature, e
 - The default issuer is `http://localhost:8080`; override it with `JWT_ISSUER`.
 - The default audience is `fixforward-api`; override it with `JWT_AUDIENCE`.
 - Legacy HS256 customer tokens are accepted only when `GATEWAY_JWT_HS256_SECRET` is explicitly configured as the Base64-encoded Identity HS256 verification key (minimum 32 decoded bytes). The secret must be injected from a secret manager and must never be committed.
-- Public exceptions are limited to registration, login, OAuth2/JWKS discovery, health, and API documentation endpoints.
+- Public exceptions are limited to customer/provider registration, login, OAuth2/JWKS discovery, health, and API documentation endpoints. Provider registration creates only a `PROVIDER` identity; the provider must submit a business profile for administrator verification. Administrator accounts are provisioned, never self-registered.
 - The Gateway forwards the original Bearer token unchanged. Each downstream service must still validate the token and enforce resource ownership; Gateway authentication is an additional perimeter check, not a replacement.
 - After authentication, the Gateway removes any client-supplied `X-Authenticated-*` identity headers and rebuilds them from verified JWT claims. `X-Authenticated-User-Id` is derived from `userId` (falling back to `sub`); `X-Authenticated-Customer-Id` is set only for `ROLE_CUSTOMER`.
 - Provider and technician entity IDs are not assumed to equal the Identity user ID. `X-Authenticated-Provider-Id` and `X-Authenticated-Technician-Id` are forwarded only when the JWT explicitly contains the corresponding `providerId` or `technicianId` claim. The current Identity JWT implementation emits `userId` and `roles`, but does not yet emit those linked entity claims; those identity-link contracts remain an integration dependency.
@@ -65,6 +66,7 @@ Browser CORS is restricted to `FRONTEND_ALLOWED_ORIGINS`, defaulting to `http://
 | `PROVIDER_SERVICE_URL` | `http://provider-service:8080` | Provider destination |
 | `MATCHING_SERVICE_URL` | `http://matching-service:8080` | Matching customer-results destination |
 | `BOOKING_JOB_SERVICE_URL` | `http://booking-service:8086` | Booking and Job destination |
+| `AI_SERVICE_URL` | `http://localhost:8084` | AI Service destination for customer-authenticated assistant APIs |
 | `IDENTITY_JWKS_URI` | `http://localhost:8080/oauth2/jwks` | Identity public key set |
 | `JWT_ISSUER` | `http://localhost:8080` | Required JWT issuer |
 | `JWT_AUDIENCE` | `fixforward-api` | Required JWT audience |

@@ -33,6 +33,7 @@ public class GatewayRouteConfiguration {
             @Value("${fixforward.routes.provider}") String provider,
             @Value("${fixforward.routes.matching}") String matching,
             @Value("${fixforward.routes.booking}") String booking,
+            @Value("${fixforward.routes.ai}") String ai,
             GatewayIdentityHeaderFilter identityHeaderFilter) {
 
         var http = HandlerFunctions.http();
@@ -78,7 +79,7 @@ public class GatewayRouteConfiguration {
                 .filter(identityHeaderFilter)
                 .build())
             .and(route("matching-service")
-                .route(path("/api/v1/matching/**"), http)
+                .route(path("/api/v1/matching/**").or(path("/api/v1/provider/matching/**")), http)
                 .before(BeforeFilterFunctions.uri(matching))
                 .filter(identityHeaderFilter)
                 .build())
@@ -86,6 +87,14 @@ public class GatewayRouteConfiguration {
                 .route(paths("/api/v1/bookings", "/api/v1/bookings/**")
                     .or(paths("/api/v1/repair-jobs", "/api/v1/repair-jobs/**")), http)
                 .before(BeforeFilterFunctions.uri(booking))
+                .filter(identityHeaderFilter)
+                .build())
+            .and(route("ai-service-customer-assistants")
+                .route(paths("/api/v1/conversations", "/api/v1/conversations/**")
+                    .or(paths("/api/v1/product-passport", "/api/v1/product-passport/**"))
+                    .or(paths("/api/v1/repair-progress", "/api/v1/repair-progress/**"))
+                    .or(paths("/api/v1/maintenance-recommendations", "/api/v1/maintenance-recommendations/**")), http)
+                .before(BeforeFilterFunctions.uri(ai))
                 .filter(identityHeaderFilter)
                 .build())
 ;

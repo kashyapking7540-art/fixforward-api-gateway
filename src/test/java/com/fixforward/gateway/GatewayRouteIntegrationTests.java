@@ -83,6 +83,7 @@ class GatewayRouteIntegrationTests {
         registry.add("fixforward.routes.provider", () -> destination);
         registry.add("fixforward.routes.matching", () -> destination);
         registry.add("fixforward.routes.booking", () -> destination);
+        registry.add("fixforward.routes.ai", () -> destination);
     }
 
     @BeforeEach
@@ -105,6 +106,17 @@ class GatewayRouteIntegrationTests {
             .claim("userId", "customer-1")
             .build();
         when(jwtDecoder.decode("customer-test-token")).thenReturn(validJwt);
+        Jwt providerJwt = Jwt.withTokenValue("provider-test-token")
+            .header("alg", "RS256")
+            .subject("provider@example.com")
+            .issuer("http://localhost:8080")
+            .audience(List.of("fixforward-api"))
+            .issuedAt(Instant.now())
+            .expiresAt(Instant.now().plusSeconds(300))
+            .claim("roles", List.of("ROLE_PROVIDER"))
+            .claim("userId", "provider-user-1")
+            .build();
+        when(jwtDecoder.decode("provider-test-token")).thenReturn(providerJwt);
         Jwt technicianJwt = Jwt.withTokenValue("technician-test-token")
             .header("alg", "RS256")
             .subject("technician@example.com")
@@ -227,6 +239,13 @@ class GatewayRouteIntegrationTests {
         assertThat(forwardedCustomerId.get()).isNull();
 
         forwardedPath.set(null);
+        HttpResponse<String> providerRegistration = send(HttpRequest.newBuilder(
+            URI.create(gatewayUrl("/api/v1/identity/register/provider")))
+            .POST(HttpRequest.BodyPublishers.ofString("{}")).build());
+        assertThat(providerRegistration.statusCode()).isEqualTo(200);
+        assertThat(forwardedPath.get()).isEqualTo("/api/v1/identity/register/provider");
+
+        forwardedPath.set(null);
         HttpResponse<String> jwks = send(HttpRequest.newBuilder(
             URI.create(gatewayUrl("/oauth2/jwks"))).GET().build());
         assertThat(jwks.statusCode()).isEqualTo(200);
@@ -262,6 +281,22 @@ class GatewayRouteIntegrationTests {
                 .GET().build());
         assertThat(matching.statusCode()).isEqualTo(200);
         assertThat(forwardedPath.get()).isEqualTo("/api/v1/matching/repair-requests/repair-1");
+    }
+
+    @Test
+    void routesProviderMatchingInboxAndPreservesAuthenticatedProviderRole() {
+        HttpRequest request = HttpRequest.newBuilder(URI.create(
+                gatewayUrl("/api/v1/provider/matching/repair-requests")))
+                .header("Authorization", "Bearer provider-test-token")
+                .header("X-Authenticated-Provider-Id", "spoofed-provider")
+                .GET().build();
+
+        HttpResponse<String> response = send(request);
+        assertThat(response.statusCode()).isEqualTo(200);
+        assertThat(forwardedPath.get()).isEqualTo("/api/v1/provider/matching/repair-requests");
+        assertThat(forwardedAuthorization.get()).isEqualTo("Bearer provider-test-token");
+        assertThat(forwardedUserId.get()).isEqualTo("provider-user-1");
+        assertThat(forwardedRoles.get()).isEqualTo("ROLE_PROVIDER");
     }
 
     @Test
@@ -302,6 +337,26 @@ class GatewayRouteIntegrationTests {
         HttpResponse<String> response = send(request);
         assertThat(response.headers().firstValue("Access-Control-Allow-Origin")).isEmpty();
         assertThat(forwardedPath.get()).isNull();
+    }
+
+    @Test
+    void routesOwnerScopedCustomerConversationApisToAiService() {
+        String body = "{\"question\":\"How should I maintain my washer?\"}";
+        HttpRequest request = HttpRequest.newBuilder(URI.create(
+                gatewayUrl("/api/v1/conversations/11111111-1111-1111-1111-111111111111/ask")))
+            .header("Authorization", "Bearer customer-test-token")
+            .header("Content-Type", "application/json")
+            .POST(HttpRequest.BodyPublishers.ofString(body))
+            .build();
+
+        HttpResponse<String> response = send(request);
+        assertThat(response.statusCode()).isEqualTo(200);
+        assertThat(forwardedPath.get()).isEqualTo(
+            "/api/v1/conversations/11111111-1111-1111-1111-111111111111/ask");
+        assertThat(forwardedAuthorization.get()).isEqualTo("Bearer customer-test-token");
+        assertThat(forwardedBody.get()).isEqualTo(body);
+        assertThat(forwardedUserId.get()).isEqualTo("customer-1");
+        assertThat(forwardedCustomerId.get()).isEqualTo("customer-1");
     }
 
     @Test

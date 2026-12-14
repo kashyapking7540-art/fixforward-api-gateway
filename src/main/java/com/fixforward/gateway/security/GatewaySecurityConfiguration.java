@@ -44,6 +44,7 @@ public class GatewaySecurityConfiguration {
                 .requestMatchers(HttpMethod.OPTIONS, "/**").permitAll()
                 .requestMatchers(HttpMethod.POST,
                     "/api/v1/identity/register",
+                    "/api/v1/identity/register/provider",
                     "/api/v1/identity/login").permitAll()
                 .requestMatchers(
                     "/api/v1/identity/health",
