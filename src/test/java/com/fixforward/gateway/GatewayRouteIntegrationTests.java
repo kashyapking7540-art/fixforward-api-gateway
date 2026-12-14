@@ -239,6 +239,13 @@ class GatewayRouteIntegrationTests {
         assertThat(forwardedCustomerId.get()).isNull();
 
         forwardedPath.set(null);
+        HttpResponse<String> providerRegistration = send(HttpRequest.newBuilder(
+            URI.create(gatewayUrl("/api/v1/identity/register/provider")))
+            .POST(HttpRequest.BodyPublishers.ofString("{}")).build());
+        assertThat(providerRegistration.statusCode()).isEqualTo(200);
+        assertThat(forwardedPath.get()).isEqualTo("/api/v1/identity/register/provider");
+
+        forwardedPath.set(null);
         HttpResponse<String> jwks = send(HttpRequest.newBuilder(
             URI.create(gatewayUrl("/oauth2/jwks"))).GET().build());
         assertThat(jwks.statusCode()).isEqualTo(200);
